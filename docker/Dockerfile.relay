@@ -1,24 +1,31 @@
 # Build context must be the repository root, e.g.:
 #   docker build -f docker/Dockerfile.relay -t veil-relay .
-
-FROM rust:1.89-slim AS builder
+ 
+FROM rust:1.82-slim AS builder
 WORKDIR /build
-
+ 
 # Copy the whole workspace: Cargo resolves the full member graph even
 # when building a single package, so every crate's manifest must be
 # present, not just veil-relay's.
 COPY . .
 RUN cargo build --release -p veil-relay
-
+ 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
-
+ 
 WORKDIR /app
 COPY --from=builder /build/target/release/veil-relay /usr/local/bin/veil-relay
 COPY --from=builder /build/crates/veil-relay/config/relay.default.toml /app/config/relay.default.toml
-
+ 
+# Health check port is always listen_addr's port + 2000 (see
+# veil-relay::health). Every config in this repo listens on 9001
+# inside its container regardless of host-mapped port, so 11001 is
+# correct here even though relay2/relay3 map to different host ports.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:11001/ || exit 1
+ 
 EXPOSE 9001
 ENTRYPOINT ["veil-relay"]
 CMD ["/app/config/relay.default.toml"]

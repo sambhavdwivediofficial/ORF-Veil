@@ -8,6 +8,7 @@ use tracing_subscriber::EnvFilter;
 
 use veil_core::crypto::KeyPair;
 use veil_relay::config::RelayConfig;
+use veil_relay::health;
 use veil_relay::mailbox::Mailbox;
 use veil_relay::node::RelayNode;
 use veil_relay::pull_listener::{self, RelayIdentity};
@@ -39,6 +40,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut mailbox_addr = config.listen_addr;
     mailbox_addr.set_port(mailbox_addr.port() + 1000);
 
+    // Health check endpoint runs on listen_addr's port + 2000, for
+    // orchestration systems (Docker HEALTHCHECK, Kubernetes probes)
+    // that need a cheap "is this process alive" signal.
+    let mut health_addr = config.listen_addr;
+    health_addr.set_port(health_addr.port() + 2000);
+
     let identity = RelayIdentity {
         id: config.relay_id.clone(),
         public_key: keypair.public_key(),
@@ -46,6 +53,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let (node, mut delivery_rx) = RelayNode::new(config, keypair);
+
+    tokio::spawn(async move {
+        if let Err(e) = health::serve(health_addr).await {
+            tracing::error!(error = %e, "health check endpoint stopped");
+        }
+    });
 
     let metrics_node = node.clone();
     tokio::spawn(async move {
