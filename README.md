@@ -114,7 +114,7 @@ Veil is not a chat application, does not store messages, does not provide backup
 
 ## License
 
-Licensed under the [MIT License](LICENSE) © 2026 Sambhav Dwivedi.
+Licensed under the [`MIT License`](LICENSE) © 2026 Sambhav Dwivedi.
 
 <p align="center">
   <a href="https://www.linkedin.com/in/sambhavdwivedi"><img src="https://img.shields.io/badge/LinkedIn-Sambhav%20Dwivedi-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
